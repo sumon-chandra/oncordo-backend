@@ -1,0 +1,593 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "bb576f50-bd85-43f5-991a-68ba898b6cb6",
+  "prevIds": [
+    "a73cc5dc-cb70-4605-bf58-259175fb7d83"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "membership_status"
+      ],
+      "writes": [
+        "s|enum|public.membership_status",
+        "n|enum|public.membership_status",
+        "e|enum|public.membership_status",
+        "n|type|public.membership_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "tenant_role"
+      ],
+      "writes": [
+        "s|enum|public.tenant_role",
+        "n|enum|public.tenant_role",
+        "e|enum|public.tenant_role",
+        "n|type|public.tenant_role"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "tenant_membership"
+      ],
+      "writes": [
+        "s|tbl|public.tenant_membership",
+        "n|tbl|public.tenant_membership",
+        "e|tbl|public.tenant_membership",
+        "n|rel|public.tenant_membership",
+        "n|type|public.tenant_membership",
+        "n|rel|public.tenant_membership_pkey",
+        "n|rel|public.tenant_membership_tenant_id_user_id_unique"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.tenant_role",
+        "n|enum|public.membership_status"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "users"
+      ],
+      "writes": [
+        "s|fk|public.users.users_tenant_id_tenants_id_fkey",
+        "n|fk|public.users.users_tenant_id_tenants_id_fkey",
+        "e|fk|public.users.users_tenant_id_tenants_id_fkey",
+        "n|con|public.users.users_tenant_id_tenants_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public",
+        "e|col|public.users.tenant_id"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "users",
+        "users_tenant_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.users_tenant_id_idx",
+        "n|idx|public.users_tenant_id_idx",
+        "e|idx|public.users_tenant_id_idx",
+        "n|rel|public.users_tenant_id_idx"
+      ],
+      "reads": [
+        "e|tbl|public.users",
+        "n|sch|public",
+        "e|col|public.users.tenant_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "recreate_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "tenant_status"
+      ],
+      "writes": [
+        "s|enum|public.tenant_status",
+        "n|enum|public.tenant_status",
+        "e|enum|public.tenant_status",
+        "n|type|public.tenant_status",
+        "s|colprop|public.tenants.status.type",
+        "s|colprop|public.tenants.status.default"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|tbl|public.tenants",
+        "n|sch|public",
+        "n|col|public.tenants.status"
+      ],
+      "sqlHash": "7d5b37b26a00cee4"
+    },
+    {
+      "statementType": "recreate_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "user_role"
+      ],
+      "writes": [
+        "s|enum|public.user_role",
+        "n|enum|public.user_role",
+        "e|enum|public.user_role",
+        "n|type|public.user_role",
+        "s|colprop|public.users.role.type",
+        "s|colprop|public.users.role.default"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.users.role"
+      ],
+      "sqlHash": "44aca26c6f420350"
+    },
+    {
+      "statementType": "recreate_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "user_status"
+      ],
+      "writes": [
+        "s|enum|public.user_status",
+        "n|enum|public.user_status",
+        "e|enum|public.user_status",
+        "n|type|public.user_status",
+        "s|colprop|public.users.is_active.type",
+        "s|colprop|public.users.is_active.default"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.users.is_active"
+      ],
+      "sqlHash": "5f0cd04c363d7d13"
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "users",
+        "tenant_id"
+      ],
+      "writes": [
+        "s|col|public.users.tenant_id",
+        "n|col|public.users.tenant_id",
+        "e|col|public.users.tenant_id"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tenant_membership",
+        "tenant_membership_user_id_status_idx"
+      ],
+      "writes": [
+        "s|idx|public.tenant_membership_user_id_status_idx",
+        "n|idx|public.tenant_membership_user_id_status_idx",
+        "e|idx|public.tenant_membership_user_id_status_idx",
+        "n|rel|public.tenant_membership_user_id_status_idx"
+      ],
+      "reads": [
+        "n|tbl|public.tenant_membership",
+        "n|sch|public",
+        "n|col|public.tenant_membership.user_id",
+        "n|col|public.tenant_membership.status"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tenant_membership"
+      ],
+      "writes": [
+        "s|fk|public.tenant_membership.tenant_membership_tenant_id_tenants_id_fkey",
+        "n|fk|public.tenant_membership.tenant_membership_tenant_id_tenants_id_fkey",
+        "e|fk|public.tenant_membership.tenant_membership_tenant_id_tenants_id_fkey",
+        "n|con|public.tenant_membership.tenant_membership_tenant_id_tenants_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tenant_membership",
+        "n|sch|public",
+        "n|tbl|public.tenants",
+        "n|sch|public",
+        "n|col|public.tenant_membership.tenant_id",
+        "n|col|public.tenants.id",
+        "e|uniqueness|public.tenants.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tenant_membership"
+      ],
+      "writes": [
+        "s|fk|public.tenant_membership.tenant_membership_user_id_users_id_fkey",
+        "n|fk|public.tenant_membership.tenant_membership_user_id_users_id_fkey",
+        "e|fk|public.tenant_membership.tenant_membership_user_id_users_id_fkey",
+        "n|con|public.tenant_membership.tenant_membership_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tenant_membership",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.tenant_membership.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "tenant_membership",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "membership_status",
+        "values": [
+          "ACTIVE",
+          "SUSPENDED",
+          "REVOKED"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "tenant_role",
+        "values": [
+          "OWNER",
+          "ADMIN",
+          "MANAGER",
+          "STAFF"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tenant_membership",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tenant_membership",
+        "name": "tenant_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tenant_membership",
+        "name": "user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tenant_membership",
+        "name": "role",
+        "type": "tenant_role",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tenant_membership",
+        "name": "status",
+        "type": "membership_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'ACTIVE'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tenant_membership",
+        "name": "joined_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tenant_membership",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tenant_membership",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tenant_membership",
+        "name": "tenant_membership_user_id_status_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tenant_membership",
+        "name": "tenant_membership_tenant_id_tenants_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "tenant_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "tenants",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tenant_membership",
+        "name": "tenant_membership_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tenant_membership",
+        "name": "tenant_membership_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tenant_membership",
+        "name": "tenant_membership_tenant_id_user_id_unique",
+        "nameExplicit": true,
+        "columns": [
+          "tenant_id",
+          "user_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"users\",\"tenant_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"users_tenant_id_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"users\",\"users_tenant_id_tenants_id_fkey\"]"
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"tenant_status\"]",
+      "set": {
+        "values": [
+          "ACTIVE",
+          "SUSPENDED",
+          "CANCELLED"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"user_role\"]",
+      "set": {
+        "values": [
+          "OWNER",
+          "SUPER_ADMIN",
+          "ADMIN",
+          "STAFF",
+          "CUSTOMER"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"user_status\"]",
+      "set": {
+        "values": [
+          "ACTIVE",
+          "INACTIVE",
+          "BLOCKED"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"tenants\",\"status\"]",
+      "set": {
+        "default": "'ACTIVE'"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"users\",\"role\"]",
+      "set": {
+        "default": "'CUSTOMER'"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"users\",\"is_active\"]",
+      "set": {
+        "default": "'ACTIVE'"
+      }
+    }
+  ]
+}

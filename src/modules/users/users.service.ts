@@ -41,24 +41,24 @@ const updateUserRole = async (
 	const targetUser = await getUserById(tenantId, targetUserId);
 
 	if (
-		actorRole !== "owner" &&
-		(targetUser.role === "owner" ||
-			targetUser.role === "admin" ||
-			payload.role === "owner" ||
-			payload.role === "admin")
+		actorRole !== "OWNER" &&
+		(targetUser.role === "OWNER" ||
+			targetUser.role === "ADMIN" ||
+			payload.role === "OWNER" ||
+			payload.role === "ADMIN")
 	) {
 		throw AppError.forbidden("Only a tenant owner can assign or modify owner/admin roles.");
 	}
 
-	if (targetUser.role === "owner" && payload.role !== "owner") {
+	if (targetUser.role === "OWNER" && payload.role !== "OWNER") {
 		const activeOwners = await db
 			.select({ id: users.id })
 			.from(users)
 			.where(
 				and(
 					eq(users.tenantId, tenantId),
-					eq(users.role, "owner"),
-					eq(users.isActive, "active"),
+					eq(users.role, "OWNER"),
+					eq(users.isActive, "ACTIVE"),
 				),
 			);
 

@@ -30,7 +30,7 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
 		throw AppError.unauthorized("Authentication required.");
 	}
 
-	if (result.user.isActive && result.user.isActive !== "active") {
+	if (result.user.isActive && result.user.isActive !== "ACTIVE") {
 		throw AppError.forbidden("Your account is not active.");
 	}
 
@@ -58,7 +58,7 @@ export const requireTenant = async (req: Request, res: Response, next: NextFunct
 		throw AppError.notFound("Tenant not found.");
 	}
 
-	if (tenant.status !== "active") {
+	if (tenant.status !== "ACTIVE") {
 		throw AppError.forbidden(`Tenant is currently ${tenant.status}.`);
 	}
 

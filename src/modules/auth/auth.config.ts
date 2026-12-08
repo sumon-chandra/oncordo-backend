@@ -31,13 +31,13 @@ export const auth = betterAuth({
       role: {
         type: "string",
         required: false,
-        defaultValue: "customer",
+        defaultValue: "CUSTOMER",
         input: false,
       },
       isActive: {
         type: "string",
         required: false,
-        defaultValue: "active",
+        defaultValue: "ACTIVE",
         input: false,
       },
     },
@@ -66,7 +66,7 @@ export const auth = betterAuth({
             });
           }
 
-          if (tenant.status !== "active") {
+          if (tenant.status !== "ACTIVE") {
             throw new APIError("FORBIDDEN", {
               message: `Cannot register users under a ${tenant.status} tenant.`,
             });
@@ -78,7 +78,7 @@ export const auth = betterAuth({
             .where(
               and(
                 eq(schema.users.tenantId, tenantId),
-                eq(schema.users.role, "owner"),
+                eq(schema.users.role, "OWNER"),
               ),
             )
             .limit(1);
@@ -86,7 +86,7 @@ export const auth = betterAuth({
           return {
             data: {
               ...user,
-              role: existingOwner ? "customer" : "owner",
+              role: existingOwner ? "CUSTOMER" : "OWNER",
             },
           };
         },

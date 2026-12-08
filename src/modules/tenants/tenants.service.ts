@@ -132,7 +132,7 @@ const updateTenant = async (
 	}
 
 	if (payload.status !== undefined) {
-		if (actorRole !== "owner") {
+		if (actorRole !== "OWNER") {
 			throw AppError.forbidden("Only a tenant owner can change tenant status.");
 		}
 
