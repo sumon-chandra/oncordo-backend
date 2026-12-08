@@ -1,18 +1,21 @@
-import { relations } from "drizzle-orm/_relations";
-import { tenantMemberships } from "./tenant-membership";
-import { users } from "./users";
-import { tenants } from "./tenants";
+import { defineRelations } from "drizzle-orm";
+import * as schema from "./index.js";
 
-export const tenantMembershipRelations = relations(
-  tenantMemberships,
-  ({ one }) => ({
-    user: one(users, {
-      fields: [tenantMemberships.userId],
-      references: [users.id],
+export const relations = defineRelations(schema, (r) => ({
+  tenants: {
+    memberships: r.many.tenantMemberships(),
+  },
+  users: {
+    memberships: r.many.tenantMemberships(),
+  },
+  tenantMemberships: {
+    user: r.one.users({
+      from: r.tenantMemberships.userId,
+      to: r.users.id,
     }),
-    tenant: one(tenants, {
-      fields: [tenantMemberships.tenantId],
-      references: [tenants.id],
+    tenant: r.one.tenants({
+      from: r.tenantMemberships.tenantId,
+      to: r.tenants.id,
     }),
-  }),
-);
+  },
+}));

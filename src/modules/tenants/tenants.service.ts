@@ -1,9 +1,9 @@
 import { and, eq, ne } from "drizzle-orm";
 import status from "http-status";
 import { db } from "../../db/index.js";
-import { tenants, tenantStatusEnum } from "../../db/schema/index.js";
+import { tenantMemberships, tenants, tenantStatusEnum } from "../../db/schema/index.js";
 import AppError from "../../utilities/app-error.js";
-import type { UserRole } from "../auth/auth.interface.js";
+import type { TenantRole } from "../auth/auth.interface.js";
 import type { CreateTenantPayload, TenantStatus, UpdateTenantPayload } from "./tenants.interface.js";
 
 const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -16,7 +16,7 @@ const normalizeSlug = (value: string): string => {
 		.replace(/^-+|-+$/g, "");
 };
 
-const createTenant = async (payload: CreateTenantPayload) => {
+const createTenant = async (ownerUserId: string, payload: CreateTenantPayload) => {
 	const name = payload?.name?.trim();
 	if (!name) {
 		throw new AppError({
@@ -45,13 +45,25 @@ const createTenant = async (payload: CreateTenantPayload) => {
 		throw AppError.conflict(`A tenant with slug "${slug}" already exists.`);
 	}
 
-	const [created] = await db
-		.insert(tenants)
-		.values({
-			name,
-			slug,
-		})
-		.returning();
+	const created = await db.transaction(async (tx) => {
+		const [tenant] = await tx
+			.insert(tenants)
+			.values({
+				name,
+				slug,
+			})
+			.returning();
+
+		await tx.insert(tenantMemberships).values({
+			tenantId: tenant.id,
+			userId: ownerUserId,
+			role: "OWNER",
+			status: "ACTIVE",
+			joinedAt: new Date(),
+		});
+
+		return tenant;
+	});
 
 	return created;
 };
@@ -97,7 +109,7 @@ const getTenantById = async (tenantId: string) => {
 
 const updateTenant = async (
 	tenantId: string,
-	actorRole: UserRole,
+	actorRole: TenantRole,
 	payload: UpdateTenantPayload,
 ) => {
 	const updates: Partial<{ name: string; slug: string; status: TenantStatus }> = {};

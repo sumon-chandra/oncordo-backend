@@ -1,6 +1,7 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import envConfigs from "../configs/env-configs.js";
+import { relations } from "./schema/relations.js";
 
 const globalForDb = globalThis as unknown as {
   sql: ReturnType<typeof postgres> | undefined;
@@ -21,6 +22,7 @@ globalForDb.sql = sql;
 
 export const db = drizzle({
   client: sql,
+  relations,
   logger: process.env.NODE_ENV === "development",
 });
 

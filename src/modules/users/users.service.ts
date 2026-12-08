@@ -1,22 +1,44 @@
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "../../db/index.js";
-import { userRole, users } from "../../db/schema/index.js";
+import { tenantMemberships, tenantRoleEnum, users } from "../../db/schema/index.js";
 import AppError from "../../utilities/app-error.js";
-import type { UpdateUserRolePayload, UserRole } from "./users.interface.js";
+import type {
+	TenantMemberDto,
+	TenantRole,
+	UpdateUserRolePayload,
+} from "./users.interface.js";
 
-const getAllUsers = async (tenantId: string) => {
-	return db
-		.select()
-		.from(users)
-		.where(eq(users.tenantId, tenantId))
-		.orderBy(asc(users.createdAt));
+const memberSelectFields = {
+	id: users.id,
+	name: users.name,
+	email: users.email,
+	emailVerified: users.emailVerified,
+	image: users.image,
+	isActive: users.isActive,
+	createdAt: users.createdAt,
+	updatedAt: users.updatedAt,
+	membershipId: tenantMemberships.id,
+	tenantId: tenantMemberships.tenantId,
+	role: tenantMemberships.role,
+	membershipStatus: tenantMemberships.status,
+	joinedAt: tenantMemberships.joinedAt,
 };
 
-const getUserById = async (tenantId: string, userId: string) => {
+const getAllUsers = async (tenantId: string): Promise<TenantMemberDto[]> => {
+	return db
+		.select(memberSelectFields)
+		.from(tenantMemberships)
+		.innerJoin(users, eq(tenantMemberships.userId, users.id))
+		.where(eq(tenantMemberships.tenantId, tenantId))
+		.orderBy(asc(tenantMemberships.createdAt));
+};
+
+const getUserById = async (tenantId: string, userId: string): Promise<TenantMemberDto> => {
 	const [user] = await db
-		.select()
-		.from(users)
-		.where(and(eq(users.id, userId), eq(users.tenantId, tenantId)))
+		.select(memberSelectFields)
+		.from(tenantMemberships)
+		.innerJoin(users, eq(tenantMemberships.userId, users.id))
+		.where(and(eq(tenantMemberships.userId, userId), eq(tenantMemberships.tenantId, tenantId)))
 		.limit(1);
 
 	if (!user) {
@@ -28,13 +50,13 @@ const getUserById = async (tenantId: string, userId: string) => {
 
 const updateUserRole = async (
 	tenantId: string,
-	actorRole: UserRole,
+	actorRole: TenantRole,
 	targetUserId: string,
 	payload: UpdateUserRolePayload,
-) => {
-	if (!payload?.role || !userRole.enumValues.includes(payload.role)) {
+): Promise<TenantMemberDto> => {
+	if (!payload?.role || !tenantRoleEnum.enumValues.includes(payload.role)) {
 		throw AppError.badRequest(
-			`Invalid role. Allowed values: ${userRole.enumValues.join(", ")}.`,
+			`Invalid role. Allowed values: ${tenantRoleEnum.enumValues.join(", ")}.`,
 		);
 	}
 
@@ -52,12 +74,14 @@ const updateUserRole = async (
 
 	if (targetUser.role === "OWNER" && payload.role !== "OWNER") {
 		const activeOwners = await db
-			.select({ id: users.id })
-			.from(users)
+			.select({ id: tenantMemberships.id })
+			.from(tenantMemberships)
+			.innerJoin(users, eq(tenantMemberships.userId, users.id))
 			.where(
 				and(
-					eq(users.tenantId, tenantId),
-					eq(users.role, "OWNER"),
+					eq(tenantMemberships.tenantId, tenantId),
+					eq(tenantMemberships.role, "OWNER"),
+					eq(tenantMemberships.status, "ACTIVE"),
 					eq(users.isActive, "ACTIVE"),
 				),
 			);
@@ -67,13 +91,12 @@ const updateUserRole = async (
 		}
 	}
 
-	const [updated] = await db
-		.update(users)
+	await db
+		.update(tenantMemberships)
 		.set({ role: payload.role })
-		.where(and(eq(users.id, targetUserId), eq(users.tenantId, tenantId)))
-		.returning();
+		.where(and(eq(tenantMemberships.userId, targetUserId), eq(tenantMemberships.tenantId, tenantId)));
 
-	return updated;
+	return getUserById(tenantId, targetUserId);
 };
 
 export const usersServices = {

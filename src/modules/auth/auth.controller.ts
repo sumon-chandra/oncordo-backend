@@ -38,6 +38,54 @@ const login = async (req: Request, res: Response) => {
 	});
 };
 
+const signInWithGoogle = async (req: Request, res: Response) => {
+	const { headers, response } = await authServices.signInWithGoogle(req.body, req.headers);
+
+	forwardAuthCookies(headers, res);
+
+	const message = req.body?.idToken
+		? "Signed in with Google successfully."
+		: "Google sign-in URL generated successfully.";
+
+	sendResponse(res, {
+		statusCode: status.OK,
+		success: true,
+		message,
+		data: response,
+	});
+};
+
+const redirectToGoogle = async (req: Request, res: Response) => {
+	const callbackURL =
+		typeof req.query.callbackURL === "string" ? req.query.callbackURL : undefined;
+	const newUserCallbackURL =
+		typeof req.query.newUserCallbackURL === "string"
+			? req.query.newUserCallbackURL
+			: undefined;
+	const errorCallbackURL =
+		typeof req.query.errorCallbackURL === "string"
+			? req.query.errorCallbackURL
+			: undefined;
+
+	const { headers, response } = await authServices.signInWithGoogle(
+		{
+			callbackURL,
+			newUserCallbackURL,
+			errorCallbackURL,
+			disableRedirect: true,
+		},
+		req.headers,
+	);
+
+	forwardAuthCookies(headers, res);
+
+	if (!response.url) {
+		throw AppError.internal("Failed to generate Google sign-in URL.");
+	}
+
+	res.redirect(response.url);
+};
+
 const logout = async (req: Request, res: Response) => {
 	const { headers, response } = await authServices.logout(req.headers);
 
@@ -70,6 +118,8 @@ const getMe = async (req: Request, res: Response) => {
 export const authControllers = {
 	register,
 	login,
+	signInWithGoogle,
+	redirectToGoogle,
 	logout,
 	getMe,
 };

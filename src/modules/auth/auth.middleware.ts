@@ -1,12 +1,15 @@
 import type { NextFunction, Request, Response } from "express";
-import { eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { fromNodeHeaders } from "better-auth/node";
 import { db } from "../../db/index.js";
-import { tenants } from "../../db/schema/index.js";
+import { tenantMemberships, tenants } from "../../db/schema/index.js";
 import AppError from "../../utilities/app-error.js";
 import { auth } from "./auth.config.js";
-import type { UserRole } from "./auth.interface.js";
+import type { TenantRole, UserRole } from "./auth.interface.js";
 import "./auth.interface.js";
+
+const UUID_REGEX =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export const attachSession = async (req: Request, res: Response, next: NextFunction) => {
 	const result = await auth.api.getSession({
@@ -44,35 +47,64 @@ export const requireTenant = async (req: Request, res: Response, next: NextFunct
 		throw AppError.unauthorized("Authentication required.");
 	}
 
-	if (!req.user.tenantId) {
-		throw AppError.forbidden("Tenant context is required.");
+	const rawTenantHeader = req.headers["x-tenant-id"];
+	const requestedTenantId =
+		typeof rawTenantHeader === "string" && rawTenantHeader.trim().length > 0
+			? rawTenantHeader.trim()
+			: undefined;
+
+	if (requestedTenantId && !UUID_REGEX.test(requestedTenantId)) {
+		throw AppError.badRequest("Invalid x-tenant-id header.");
 	}
 
-	const [tenant] = await db
-		.select()
-		.from(tenants)
-		.where(eq(tenants.id, req.user.tenantId))
+	const conditions = [
+		eq(tenantMemberships.userId, req.user.id),
+		eq(tenantMemberships.status, "ACTIVE"),
+	];
+
+	if (requestedTenantId) {
+		conditions.push(eq(tenantMemberships.tenantId, requestedTenantId));
+	}
+
+	const [row] = await db
+		.select({
+			tenant: tenants,
+			membership: tenantMemberships,
+		})
+		.from(tenantMemberships)
+		.innerJoin(tenants, eq(tenantMemberships.tenantId, tenants.id))
+		.where(and(...conditions))
+		.orderBy(asc(tenantMemberships.createdAt))
 		.limit(1);
 
-	if (!tenant) {
-		throw AppError.notFound("Tenant not found.");
+	if (!row) {
+		throw AppError.forbidden(
+			requestedTenantId
+				? "You do not have an active membership for this tenant."
+				: "No active tenant membership found for this user.",
+		);
 	}
 
-	if (tenant.status !== "ACTIVE") {
-		throw AppError.forbidden(`Tenant is currently ${tenant.status}.`);
+	if (row.tenant.status !== "ACTIVE") {
+		throw AppError.forbidden(`Tenant is currently ${row.tenant.status}.`);
 	}
 
-	req.tenant = tenant;
+	req.tenant = row.tenant;
+	req.tenantMembership = row.membership;
 	next();
 };
 
-export const requireRole = (...allowedRoles: UserRole[]) => {
+export const requireRole = (...allowedRoles: Array<TenantRole | UserRole>) => {
 	return (req: Request, res: Response, next: NextFunction) => {
 		if (!req.user) {
 			throw AppError.unauthorized("Authentication required.");
 		}
 
-		const currentRole = req.user.role as UserRole | undefined;
+		const currentRole = (req.tenantMembership?.role ?? req.user.role) as
+			| TenantRole
+			| UserRole
+			| undefined;
+
 		if (!currentRole || !allowedRoles.includes(currentRole)) {
 			throw AppError.forbidden("You do not have permission to perform this action.");
 		}

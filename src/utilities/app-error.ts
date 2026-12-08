@@ -50,7 +50,7 @@ class AppError extends Error {
 		return new AppError({ statusCode: status.BAD_REQUEST, message, code: "BAD_REQUEST" });
 	}
 
-	static unauthorized(message = "Unauthorize access.") {
+	static unauthorized(message = "Unauthorized access.") {
 		return new AppError({ statusCode: status.UNAUTHORIZED, message, code: "UNAUTHORIZED" });
 	}
 

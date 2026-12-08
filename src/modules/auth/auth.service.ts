@@ -2,9 +2,14 @@ import type { IncomingHttpHeaders } from "node:http";
 import status from "http-status";
 import { isAPIError } from "better-auth/api";
 import { fromNodeHeaders } from "better-auth/node";
+import envConfigs from "../../configs/env-configs.js";
 import AppError, { type ErrorCode } from "../../utilities/app-error.js";
 import { auth } from "./auth.config.js";
-import type { LoginPayload, RegisterPayload } from "./auth.interface.js";
+import type {
+  GoogleSignInPayload,
+  LoginPayload,
+  RegisterPayload,
+} from "./auth.interface.js";
 
 const toAppError = (err: unknown): never => {
   if (isAPIError(err)) {
@@ -41,10 +46,10 @@ const register = async (
   payload: RegisterPayload,
   reqHeaders: IncomingHttpHeaders,
 ) => {
-  if (!payload?.name || !payload?.email || !payload?.password || !payload?.tenantId) {
+  if (!payload?.name || !payload?.email || !payload?.password) {
     throw new AppError({
       statusCode: status.BAD_REQUEST,
-      message: "name, email, password, and tenantId are required. Create a tenant first.",
+      message: "name, email, and password are required.",
       code: "VALIDATION_ERROR",
     });
   }
@@ -56,7 +61,6 @@ const register = async (
         email: payload.email,
         password: payload.password,
         image: payload.image,
-        tenantId: payload.tenantId,
         callbackURL: payload.callbackURL,
       },
       headers: fromNodeHeaders(reqHeaders),
@@ -95,6 +99,35 @@ const login = async (
   }
 };
 
+const signInWithGoogle = async (
+  payload: GoogleSignInPayload | undefined,
+  reqHeaders: IncomingHttpHeaders,
+) => {
+  if (!envConfigs.google.clientID || !envConfigs.google.clientSecret) {
+    throw AppError.internal("Google OAuth credentials are not configured.");
+  }
+
+  try {
+    return await auth.api.signInSocial({
+      body: {
+        provider: "google",
+        callbackURL: payload?.callbackURL || envConfigs.clientUrl,
+        newUserCallbackURL: payload?.newUserCallbackURL,
+        errorCallbackURL: payload?.errorCallbackURL,
+        disableRedirect: payload?.disableRedirect ?? true,
+        idToken: payload?.idToken,
+        scopes: payload?.scopes,
+        requestSignUp: payload?.requestSignUp,
+        loginHint: payload?.loginHint,
+      },
+      headers: fromNodeHeaders(reqHeaders),
+      returnHeaders: true,
+    });
+  } catch (err) {
+    return toAppError(err);
+  }
+};
+
 const logout = async (reqHeaders: IncomingHttpHeaders) => {
   try {
     return await auth.api.signOut({
@@ -121,6 +154,7 @@ const getCurrentSession = async (reqHeaders: IncomingHttpHeaders) => {
 export const authServices = {
   register,
   login,
+  signInWithGoogle,
   logout,
   getCurrentSession,
 };

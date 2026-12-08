@@ -1,11 +1,15 @@
 import type { Request, Response } from "express";
 import status from "http-status";
+import AppError from "../../utilities/app-error.js";
 import sendResponse from "../../utilities/send-response.js";
-import type { UserRole } from "../auth/auth.interface.js";
 import { tenantsServices } from "./tenants.service.js";
 
 const createTenant = async (req: Request, res: Response) => {
-	const data = await tenantsServices.createTenant(req.body);
+	if (!req.user) {
+		throw AppError.unauthorized("Authentication required.");
+	}
+
+	const data = await tenantsServices.createTenant(req.user.id, req.body);
 
 	sendResponse(res, {
 		statusCode: status.CREATED,
@@ -27,20 +31,26 @@ const getTenantBySlug = async (req: Request, res: Response) => {
 };
 
 const getMyTenant = async (req: Request, res: Response) => {
-	const data = req.tenant ?? (await tenantsServices.getTenantById(req.user!.tenantId));
+	if (!req.tenant) {
+		throw AppError.forbidden("Tenant context is required.");
+	}
 
 	sendResponse(res, {
 		statusCode: status.OK,
 		success: true,
 		message: "Tenant retrieved successfully.",
-		data,
+		data: req.tenant,
 	});
 };
 
 const updateMyTenant = async (req: Request, res: Response) => {
+	if (!req.tenant || !req.tenantMembership) {
+		throw AppError.forbidden("Tenant context is required.");
+	}
+
 	const data = await tenantsServices.updateTenant(
-		req.user!.tenantId,
-		req.user!.role as UserRole,
+		req.tenant.id,
+		req.tenantMembership.role,
 		req.body,
 	);
 

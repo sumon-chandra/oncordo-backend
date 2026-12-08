@@ -8,12 +8,8 @@ import { tenantsControllers } from "./tenants.controller.js";
 
 const tenantsRoute = Router();
 
-// Step 1 of onboarding: create a tenant first before registering users or running operations
-tenantsRoute.post(
-  "/",
-  requireRole("SUPER_ADMIN", "OWNER"),
-  tenantsControllers.createTenant,
-);
+// Create a new tenant workspace and assign the authenticated creator as OWNER
+tenantsRoute.post("/", requireAuth, tenantsControllers.createTenant);
 
 // Public lookup so clients can resolve tenantId from a URL slug before login/registration
 tenantsRoute.get("/slug/:slug", tenantsControllers.getTenantBySlug);
