@@ -4,7 +4,7 @@ import { requireAuth } from "./auth.middleware.js";
 
 const authRoute = Router();
 
-authRoute.post("/register", authControllers.register);
+authRoute.post("/register-tenant", authControllers.registerWithTenant);
 authRoute.post("/login", authControllers.login);
 authRoute.get("/google", authControllers.redirectToGoogle);
 authRoute.post("/google", authControllers.signInWithGoogle);

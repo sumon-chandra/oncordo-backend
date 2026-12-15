@@ -12,15 +12,15 @@ const forwardAuthCookies = (headers: Headers, res: Response) => {
 	}
 };
 
-const register = async (req: Request, res: Response) => {
-	const { headers, response } = await authServices.register(req.body, req.headers);
+const registerWithTenant = async (req: Request, res: Response) => {
+	const { headers, response } = await authServices.registerWithTenant(req.body, req.headers);
 
 	forwardAuthCookies(headers, res);
 
 	sendResponse(res, {
 		statusCode: status.CREATED,
 		success: true,
-		message: "User registered successfully.",
+		message: "User and tenant registered successfully.",
 		data: response,
 	});
 };
@@ -116,7 +116,7 @@ const getMe = async (req: Request, res: Response) => {
 };
 
 export const authControllers = {
-	register,
+	registerWithTenant,
 	login,
 	signInWithGoogle,
 	redirectToGoogle,

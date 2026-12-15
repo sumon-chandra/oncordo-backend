@@ -8,7 +8,7 @@ import { auth } from "./auth.config.js";
 import type {
   GoogleSignInPayload,
   LoginPayload,
-  RegisterPayload,
+  RegisterWithTenantPayload,
 } from "./auth.interface.js";
 
 const toAppError = (err: unknown): never => {
@@ -17,11 +17,10 @@ const toAppError = (err: unknown): never => {
       typeof err.statusCode === "number" ? err.statusCode : status.BAD_REQUEST;
 
     let code: ErrorCode = "AUTH_FAILED";
-    if (
-      statusCode === status.CONFLICT ||
-      statusCode === status.UNPROCESSABLE_ENTITY
-    ) {
+    if (statusCode === status.UNPROCESSABLE_ENTITY) {
       code = "EMAIL_CONFLICT";
+    } else if (statusCode === status.CONFLICT) {
+      code = "CONFLICT";
     } else if (statusCode === status.NOT_FOUND) {
       code = "NOT_FOUND";
     } else if (statusCode === status.UNAUTHORIZED) {
@@ -42,26 +41,33 @@ const toAppError = (err: unknown): never => {
   throw err;
 };
 
-const register = async (
-  payload: RegisterPayload,
+const registerWithTenant = async (
+  payload: RegisterWithTenantPayload,
   reqHeaders: IncomingHttpHeaders,
 ) => {
-  if (!payload?.name || !payload?.email || !payload?.password) {
+  if (
+    !payload?.name ||
+    !payload?.email ||
+    !payload?.password ||
+    !payload?.tenantName
+  ) {
     throw new AppError({
       statusCode: status.BAD_REQUEST,
-      message: "name, email, and password are required.",
+      message: "name, email, password, and tenantName are required.",
       code: "VALIDATION_ERROR",
     });
   }
 
   try {
-    return await auth.api.signUpEmail({
+    return await auth.api.signUpWithTenant({
       body: {
         name: payload.name,
         email: payload.email,
         password: payload.password,
         image: payload.image,
-        callbackURL: payload.callbackURL,
+        tenantName: payload.tenantName,
+        tenantSlug: payload.tenantSlug,
+        rememberMe: payload.rememberMe,
       },
       headers: fromNodeHeaders(reqHeaders),
       returnHeaders: true,
@@ -152,7 +158,7 @@ const getCurrentSession = async (reqHeaders: IncomingHttpHeaders) => {
 };
 
 export const authServices = {
-  register,
+  registerWithTenant,
   login,
   signInWithGoogle,
   logout,

@@ -14,12 +14,14 @@ export type TenantRole = (typeof tenantRoleEnum.enumValues)[number];
 export type TenantRecord = typeof tenants.$inferSelect;
 export type TenantMembershipRecord = typeof tenantMemberships.$inferSelect;
 
-export interface RegisterPayload {
+export interface RegisterWithTenantPayload {
   name: string;
   email: string;
   password: string;
+  tenantName: string;
+  tenantSlug?: string;
   image?: string;
-  callbackURL?: string;
+  rememberMe?: boolean;
 }
 
 export interface LoginPayload {
