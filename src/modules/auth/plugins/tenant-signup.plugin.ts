@@ -3,7 +3,9 @@ import type { BetterAuthPlugin, Session, User } from "better-auth";
 import { APIError, createAuthEndpoint } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import * as z from "zod";
+import { businessTypeEnum } from "../../../db/schema/index.js";
 import type {
+  BusinessProfileRecord,
   TenantMembershipRecord,
   TenantRecord,
 } from "../auth.interface.js";
@@ -18,6 +20,17 @@ const normalizeSlug = (value: string): string => {
     .replace(/^-+|-+$/g, "");
 };
 
+const onboardingBusinessProfileSchema = z.object({
+  displayName: z.string().min(1).max(255).optional(),
+  businessType: z.enum(businessTypeEnum.enumValues).optional(),
+  description: z.string().max(2000).optional(),
+  logoUrl: z.string().url().optional(),
+  coverImageUrl: z.string().url().optional(),
+  email: z.string().email().max(255).optional(),
+  phone: z.string().max(50).optional(),
+  website: z.string().url().optional(),
+});
+
 const signUpWithTenantBodySchema = z.object({
   name: z.string().min(1),
   email: z.string().email(),
@@ -26,6 +39,7 @@ const signUpWithTenantBodySchema = z.object({
   tenantName: z.string().min(1),
   tenantSlug: z.string().optional(),
   rememberMe: z.boolean().optional(),
+  businessProfile: onboardingBusinessProfileSchema.optional(),
 });
 
 interface CreatedUserRecord extends User {
@@ -96,6 +110,62 @@ export const tenantSignupPlugin = () =>
           },
           joinedAt: {
             type: "date",
+            required: false,
+          },
+          createdAt: {
+            type: "date",
+            required: true,
+          },
+          updatedAt: {
+            type: "date",
+            required: true,
+          },
+        },
+      },
+      businessProfile: {
+        modelName: "businessProfile",
+        fields: {
+          tenantId: {
+            type: "string",
+            required: true,
+            unique: true,
+            references: {
+              model: "tenant",
+              field: "id",
+              onDelete: "cascade",
+            },
+          },
+          displayName: {
+            type: "string",
+            required: true,
+          },
+          businessType: {
+            type: "string",
+            required: true,
+            defaultValue: "OTHER",
+          },
+          description: {
+            type: "string",
+            required: false,
+          },
+          logoUrl: {
+            type: "string",
+            required: false,
+          },
+          coverImageUrl: {
+            type: "string",
+            required: false,
+          },
+          email: {
+            type: "string",
+            required: false,
+          },
+          phone: {
+            type: "string",
+            required: false,
+          },
+          website: {
+            type: "string",
             required: false,
           },
           createdAt: {
@@ -271,6 +341,30 @@ export const tenantSignupPlugin = () =>
                 },
               });
 
+              const profileInput = ctx.body.businessProfile;
+              const displayName =
+                profileInput?.displayName?.trim() || trimmedTenantName;
+
+              const createdBusinessProfile = await txAdapter.create<
+                Omit<BusinessProfileRecord, "id">,
+                BusinessProfileRecord
+              >({
+                model: "businessProfile",
+                data: {
+                  tenantId: createdTenant.id,
+                  displayName,
+                  businessType: profileInput?.businessType ?? "OTHER",
+                  description: profileInput?.description?.trim() || null,
+                  logoUrl: profileInput?.logoUrl?.trim() || null,
+                  coverImageUrl: profileInput?.coverImageUrl?.trim() || null,
+                  email: profileInput?.email?.trim().toLowerCase() || null,
+                  phone: profileInput?.phone?.trim() || null,
+                  website: profileInput?.website?.trim() || null,
+                  createdAt: now,
+                  updatedAt: now,
+                },
+              });
+
               const expiresInSeconds =
                 ctx.context.sessionConfig.expiresIn ?? 60 * 60 * 24 * 7;
               const expiresAt = new Date(
@@ -303,6 +397,7 @@ export const tenantSignupPlugin = () =>
                 user: createdUser,
                 tenant: createdTenant,
                 membership: createdMembership,
+                businessProfile: createdBusinessProfile,
                 session,
               };
             },
@@ -322,6 +417,7 @@ export const tenantSignupPlugin = () =>
             user: result.user,
             tenant: result.tenant,
             membership: result.membership,
+            businessProfile: result.businessProfile,
           });
         },
       ),

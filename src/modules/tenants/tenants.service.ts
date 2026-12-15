@@ -1,7 +1,12 @@
 import { and, eq, ne } from "drizzle-orm";
 import status from "http-status";
 import { db } from "../../db/index.js";
-import { tenantMemberships, tenants, tenantStatusEnum } from "../../db/schema/index.js";
+import {
+	businessProfiles,
+	tenantMemberships,
+	tenants,
+	tenantStatusEnum,
+} from "../../db/schema/index.js";
 import AppError from "../../utilities/app-error.js";
 import type { TenantRole } from "../auth/auth.interface.js";
 import type { CreateTenantPayload, TenantStatus, UpdateTenantPayload } from "./tenants.interface.js";
@@ -60,6 +65,11 @@ const createTenant = async (ownerUserId: string, payload: CreateTenantPayload) =
 			role: "OWNER",
 			status: "ACTIVE",
 			joinedAt: new Date(),
+		});
+
+		await tx.insert(businessProfiles).values({
+			tenantId: tenant.id,
+			displayName: name,
 		});
 
 		return tenant;

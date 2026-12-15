@@ -68,6 +68,7 @@ const registerWithTenant = async (
         tenantName: payload.tenantName,
         tenantSlug: payload.tenantSlug,
         rememberMe: payload.rememberMe,
+        businessProfile: payload.businessProfile,
       },
       headers: fromNodeHeaders(reqHeaders),
       returnHeaders: true,
