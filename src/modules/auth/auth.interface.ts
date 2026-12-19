@@ -1,6 +1,4 @@
 import type {
-  businessProfiles,
-  businessTypeEnum,
   tenantMemberships,
   tenantRoleEnum,
   tenants,
@@ -13,21 +11,8 @@ export type AuthUser = AuthSessionData["user"];
 export type AuthSession = AuthSessionData["session"];
 export type UserRole = (typeof userRole.enumValues)[number];
 export type TenantRole = (typeof tenantRoleEnum.enumValues)[number];
-export type BusinessType = (typeof businessTypeEnum.enumValues)[number];
 export type TenantRecord = typeof tenants.$inferSelect;
 export type TenantMembershipRecord = typeof tenantMemberships.$inferSelect;
-export type BusinessProfileRecord = typeof businessProfiles.$inferSelect;
-
-export interface OnboardingBusinessProfilePayload {
-  displayName?: string;
-  businessType?: BusinessType;
-  description?: string;
-  logoUrl?: string;
-  coverImageUrl?: string;
-  email?: string;
-  phone?: string;
-  website?: string;
-}
 
 export interface RegisterWithTenantPayload {
   name: string;
@@ -35,9 +20,10 @@ export interface RegisterWithTenantPayload {
   password: string;
   tenantName: string;
   tenantSlug?: string;
+  tenantDescription?: string;
+  timezone?: string;
   image?: string;
   rememberMe?: boolean;
-  businessProfile?: OnboardingBusinessProfilePayload;
 }
 
 export interface LoginPayload {

@@ -1,19 +1,21 @@
 import { and, eq, ne } from "drizzle-orm";
-import status from "http-status";
+import * as z from "zod";
 import { db } from "../../db/index.js";
 import {
-	businessProfiles,
+	bookingPolicies,
 	tenantMemberships,
 	tenants,
 	tenantStatusEnum,
 } from "../../db/schema/index.js";
 import AppError from "../../utilities/app-error.js";
+import parseWithSchema from "../../utilities/parse-with-schema.js";
+import { isValidTimeZone } from "../../utilities/time-zone.js";
 import type { TenantRole } from "../auth/auth.interface.js";
-import type { CreateTenantPayload, TenantStatus, UpdateTenantPayload } from "./tenants.interface.js";
+import type { CreateTenantPayload, Tenant, UpdateTenantPayload } from "./tenants.interface.js";
 
 const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-const normalizeSlug = (value: string): string => {
+export const normalizeSlug = (value: string): string => {
 	return value
 		.trim()
 		.toLowerCase()
@@ -21,43 +23,83 @@ const normalizeSlug = (value: string): string => {
 		.replace(/^-+|-+$/g, "");
 };
 
-const createTenant = async (ownerUserId: string, payload: CreateTenantPayload) => {
-	const name = payload?.name?.trim();
-	if (!name) {
-		throw new AppError({
-			statusCode: status.BAD_REQUEST,
-			message: "Tenant name is required.",
-			code: "VALIDATION_ERROR",
-		});
-	}
+export const slugSchema = z
+	.string()
+	.transform(normalizeSlug)
+	.refine((slug) => slug.length >= 2 && slug.length <= 100 && SLUG_REGEX.test(slug), {
+		message: "Slug must be 2–100 lowercase alphanumeric characters or hyphens.",
+	});
 
-	const slug = normalizeSlug(payload.slug ?? name);
-	if (slug.length < 2 || slug.length > 100 || !SLUG_REGEX.test(slug)) {
-		throw new AppError({
-			statusCode: status.BAD_REQUEST,
-			message: "Tenant slug must be 2–100 lowercase alphanumeric characters or hyphens.",
-			code: "VALIDATION_ERROR",
-		});
-	}
+export const timezoneSchema = z
+	.string()
+	.trim()
+	.min(1)
+	.max(64)
+	.refine(isValidTimeZone, { message: "Must be a valid IANA timezone, e.g. Asia/Dhaka." });
 
-	const [existing] = await db
+const descriptionSchema = z
+	.string()
+	.trim()
+	.max(2000)
+	.nullable()
+	.transform((value) => (value ? value : null));
+
+const createTenantSchema = z.object({
+	name: z.string().trim().min(1).max(255),
+	slug: slugSchema.optional(),
+	description: descriptionSchema.optional(),
+	timezone: timezoneSchema.optional(),
+});
+
+const updateTenantSchema = z
+	.strictObject({
+		name: z.string().trim().min(1).max(255),
+		slug: slugSchema,
+		description: descriptionSchema,
+		timezone: timezoneSchema,
+		status: z.enum(tenantStatusEnum.enumValues),
+	})
+	.partial();
+
+const assertSlugAvailable = async (slug: string, excludeTenantId?: string) => {
+	const conditions = [eq(tenants.slug, slug)];
+	if (excludeTenantId) conditions.push(ne(tenants.id, excludeTenantId));
+
+	const [conflict] = await db
 		.select({ id: tenants.id })
 		.from(tenants)
-		.where(eq(tenants.slug, slug))
+		.where(and(...conditions))
 		.limit(1);
 
-	if (existing) {
-		throw AppError.conflict(`A tenant with slug "${slug}" already exists.`);
+	if (conflict) {
+		throw AppError.conflict(`A business with slug "${slug}" already exists.`);
+	}
+};
+
+const createTenant = async (ownerUserId: string, payload: CreateTenantPayload): Promise<Tenant> => {
+	const input = parseWithSchema(createTenantSchema, payload);
+	const slug = input.slug ?? normalizeSlug(input.name);
+
+	if (slug.length < 2 || !SLUG_REGEX.test(slug)) {
+		throw AppError.badRequest("Could not derive a valid slug from the name; provide a slug.");
 	}
 
-	const created = await db.transaction(async (tx) => {
+	await assertSlugAvailable(slug);
+
+	return db.transaction(async (tx) => {
 		const [tenant] = await tx
 			.insert(tenants)
 			.values({
-				name,
+				name: input.name,
 				slug,
+				description: input.description ?? null,
+				timezone: input.timezone ?? "UTC",
 			})
 			.returning();
+
+		if (!tenant) {
+			throw AppError.internal("Failed to create tenant.");
+		}
 
 		await tx.insert(tenantMemberships).values({
 			tenantId: tenant.id,
@@ -67,108 +109,29 @@ const createTenant = async (ownerUserId: string, payload: CreateTenantPayload) =
 			joinedAt: new Date(),
 		});
 
-		await tx.insert(businessProfiles).values({
-			tenantId: tenant.id,
-			displayName: name,
-		});
+		await tx.insert(bookingPolicies).values({ tenantId: tenant.id });
 
 		return tenant;
 	});
-
-	return created;
-};
-
-const getTenantBySlug = async (rawSlug: string) => {
-	const slug = normalizeSlug(rawSlug || "");
-	if (!slug) {
-		throw AppError.badRequest("A valid tenant slug is required.");
-	}
-
-	const [tenant] = await db
-		.select({
-			id: tenants.id,
-			name: tenants.name,
-			slug: tenants.slug,
-			status: tenants.status,
-			createdAt: tenants.createdAt,
-		})
-		.from(tenants)
-		.where(eq(tenants.slug, slug))
-		.limit(1);
-
-	if (!tenant) {
-		throw AppError.notFound("Tenant not found.");
-	}
-
-	return tenant;
-};
-
-const getTenantById = async (tenantId: string) => {
-	const [tenant] = await db
-		.select()
-		.from(tenants)
-		.where(eq(tenants.id, tenantId))
-		.limit(1);
-
-	if (!tenant) {
-		throw AppError.notFound("Tenant not found.");
-	}
-
-	return tenant;
 };
 
 const updateTenant = async (
 	tenantId: string,
 	actorRole: TenantRole,
 	payload: UpdateTenantPayload,
-) => {
-	const updates: Partial<{ name: string; slug: string; status: TenantStatus }> = {};
-
-	if (payload.name !== undefined) {
-		const trimmed = payload.name.trim();
-		if (!trimmed) {
-			throw AppError.badRequest("Tenant name cannot be empty.");
-		}
-		updates.name = trimmed;
-	}
-
-	if (payload.slug !== undefined) {
-		const slug = normalizeSlug(payload.slug);
-		if (slug.length < 2 || slug.length > 100 || !SLUG_REGEX.test(slug)) {
-			throw AppError.badRequest(
-				"Tenant slug must be 2–100 lowercase alphanumeric characters or hyphens.",
-			);
-		}
-
-		const [conflict] = await db
-			.select({ id: tenants.id })
-			.from(tenants)
-			.where(and(eq(tenants.slug, slug), ne(tenants.id, tenantId)))
-			.limit(1);
-
-		if (conflict) {
-			throw AppError.conflict(`A tenant with slug "${slug}" already exists.`);
-		}
-
-		updates.slug = slug;
-	}
-
-	if (payload.status !== undefined) {
-		if (actorRole !== "OWNER") {
-			throw AppError.forbidden("Only a tenant owner can change tenant status.");
-		}
-
-		if (!tenantStatusEnum.enumValues.includes(payload.status)) {
-			throw AppError.badRequest(
-				`Invalid status. Allowed values: ${tenantStatusEnum.enumValues.join(", ")}.`,
-			);
-		}
-
-		updates.status = payload.status;
-	}
+): Promise<Tenant> => {
+	const updates = parseWithSchema(updateTenantSchema, payload ?? {});
 
 	if (Object.keys(updates).length === 0) {
 		throw AppError.badRequest("No valid fields provided for update.");
+	}
+
+	if (updates.status !== undefined && actorRole !== "OWNER") {
+		throw AppError.forbidden("Only a tenant owner can change tenant status.");
+	}
+
+	if (updates.slug !== undefined) {
+		await assertSlugAvailable(updates.slug, tenantId);
 	}
 
 	const [updated] = await db
@@ -186,7 +149,5 @@ const updateTenant = async (
 
 export const tenantsServices = {
 	createTenant,
-	getTenantBySlug,
-	getTenantById,
 	updateTenant,
 };

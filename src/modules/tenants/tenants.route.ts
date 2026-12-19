@@ -11,10 +11,7 @@ const tenantsRoute = Router();
 // Create a new tenant workspace and assign the authenticated creator as OWNER
 tenantsRoute.post("/", requireAuth, tenantsControllers.createTenant);
 
-// Public lookup so clients can resolve tenantId from a URL slug before login/registration
-tenantsRoute.get("/slug/:slug", tenantsControllers.getTenantBySlug);
-
-// Authenticated tenant workspace endpoints
+// Authenticated tenant workspace endpoints (public lookup lives under /public/:slug)
 tenantsRoute.get(
   "/me",
   requireAuth,

@@ -19,17 +19,6 @@ const createTenant = async (req: Request, res: Response) => {
 	});
 };
 
-const getTenantBySlug = async (req: Request, res: Response) => {
-	const data = await tenantsServices.getTenantBySlug(req.params.slug as string);
-
-	sendResponse(res, {
-		statusCode: status.OK,
-		success: true,
-		message: "Tenant retrieved successfully.",
-		data,
-	});
-};
-
 const getMyTenant = async (req: Request, res: Response) => {
 	if (!req.tenant) {
 		throw AppError.forbidden("Tenant context is required.");
@@ -64,7 +53,6 @@ const updateMyTenant = async (req: Request, res: Response) => {
 
 export const tenantsControllers = {
 	createTenant,
-	getTenantBySlug,
 	getMyTenant,
 	updateMyTenant,
 };

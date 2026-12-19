@@ -1,14 +1,19 @@
 import crypto from "node:crypto";
-import type { BetterAuthPlugin, Session, User } from "better-auth";
+import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthEndpoint } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
+import { eq } from "drizzle-orm";
 import * as z from "zod";
-import { businessTypeEnum } from "../../../db/schema/index.js";
-import type {
-  BusinessProfileRecord,
-  TenantMembershipRecord,
-  TenantRecord,
-} from "../auth.interface.js";
+import { db } from "../../../db/index.js";
+import {
+  accounts,
+  bookingPolicies,
+  sessions,
+  tenantMemberships,
+  tenants,
+  users,
+} from "../../../db/schema/index.js";
+import { isValidTimeZone } from "../../../utilities/time-zone.js";
 
 const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -20,17 +25,6 @@ const normalizeSlug = (value: string): string => {
     .replace(/^-+|-+$/g, "");
 };
 
-const onboardingBusinessProfileSchema = z.object({
-  displayName: z.string().min(1).max(255).optional(),
-  businessType: z.enum(businessTypeEnum.enumValues).optional(),
-  description: z.string().max(2000).optional(),
-  logoUrl: z.string().url().optional(),
-  coverImageUrl: z.string().url().optional(),
-  email: z.string().email().max(255).optional(),
-  phone: z.string().max(50).optional(),
-  website: z.string().url().optional(),
-});
-
 const signUpWithTenantBodySchema = z.object({
   name: z.string().min(1),
   email: z.string().email(),
@@ -38,147 +32,21 @@ const signUpWithTenantBodySchema = z.object({
   image: z.string().optional(),
   tenantName: z.string().min(1),
   tenantSlug: z.string().optional(),
+  tenantDescription: z.string().max(2000).optional(),
+  timezone: z.string().max(64).optional(),
   rememberMe: z.boolean().optional(),
-  businessProfile: onboardingBusinessProfileSchema.optional(),
 });
 
-interface CreatedUserRecord extends User {
-  role: string;
-  isActive: string;
-}
+class SignupInternalError extends Error {}
 
+/**
+ * Registers an owner account together with their business workspace:
+ * user + credential account + tenant + OWNER membership + default booking
+ * policy + session, all in one PostgreSQL transaction.
+ */
 export const tenantSignupPlugin = () =>
   ({
     id: "tenant-signup",
-    schema: {
-      tenant: {
-        modelName: "tenant",
-        fields: {
-          name: {
-            type: "string",
-            required: true,
-          },
-          slug: {
-            type: "string",
-            required: true,
-            unique: true,
-          },
-          status: {
-            type: "string",
-            required: true,
-            defaultValue: "ACTIVE",
-          },
-          createdAt: {
-            type: "date",
-            required: true,
-          },
-          updatedAt: {
-            type: "date",
-            required: true,
-          },
-        },
-      },
-      tenantMembership: {
-        modelName: "tenantMembership",
-        fields: {
-          tenantId: {
-            type: "string",
-            required: true,
-            references: {
-              model: "tenant",
-              field: "id",
-              onDelete: "cascade",
-            },
-          },
-          userId: {
-            type: "string",
-            required: true,
-            references: {
-              model: "user",
-              field: "id",
-              onDelete: "cascade",
-            },
-          },
-          role: {
-            type: "string",
-            required: true,
-          },
-          status: {
-            type: "string",
-            required: true,
-            defaultValue: "ACTIVE",
-          },
-          joinedAt: {
-            type: "date",
-            required: false,
-          },
-          createdAt: {
-            type: "date",
-            required: true,
-          },
-          updatedAt: {
-            type: "date",
-            required: true,
-          },
-        },
-      },
-      businessProfile: {
-        modelName: "businessProfile",
-        fields: {
-          tenantId: {
-            type: "string",
-            required: true,
-            unique: true,
-            references: {
-              model: "tenant",
-              field: "id",
-              onDelete: "cascade",
-            },
-          },
-          displayName: {
-            type: "string",
-            required: true,
-          },
-          businessType: {
-            type: "string",
-            required: true,
-            defaultValue: "OTHER",
-          },
-          description: {
-            type: "string",
-            required: false,
-          },
-          logoUrl: {
-            type: "string",
-            required: false,
-          },
-          coverImageUrl: {
-            type: "string",
-            required: false,
-          },
-          email: {
-            type: "string",
-            required: false,
-          },
-          phone: {
-            type: "string",
-            required: false,
-          },
-          website: {
-            type: "string",
-            required: false,
-          },
-          createdAt: {
-            type: "date",
-            required: true,
-          },
-          updatedAt: {
-            type: "date",
-            required: true,
-          },
-        },
-      },
-    },
     endpoints: {
       signUpWithTenant: createAuthEndpoint(
         "/register-tenant",
@@ -196,6 +64,8 @@ export const tenantSignupPlugin = () =>
           const trimmedName = ctx.body.name.trim();
           const normalizedEmail = ctx.body.email.trim().toLowerCase();
           const trimmedTenantName = ctx.body.tenantName.trim();
+          const description = ctx.body.tenantDescription?.trim() || null;
+          const timezone = ctx.body.timezone?.trim() || "UTC";
 
           if (!trimmedName) {
             throw new APIError("BAD_REQUEST", {
@@ -206,6 +76,12 @@ export const tenantSignupPlugin = () =>
           if (!trimmedTenantName) {
             throw new APIError("BAD_REQUEST", {
               message: "Tenant name cannot be empty.",
+            });
+          }
+
+          if (!isValidTimeZone(timezone)) {
+            throw new APIError("BAD_REQUEST", {
+              message: "timezone must be a valid IANA timezone, e.g. Asia/Dhaka.",
             });
           }
 
@@ -248,14 +124,17 @@ export const tenantSignupPlugin = () =>
             null;
           const userAgent = ctx.request?.headers.get("user-agent") || null;
 
-          // Single atomic Drizzle/PostgreSQL transaction via ctx.context.adapter.transaction.
-          // If user, credential account, tenant, membership, or session fails, every write rolls back.
-          const result = await ctx.context.adapter.transaction(
-            async (txAdapter) => {
-              const existingUser = await txAdapter.findOne<CreatedUserRecord>({
-                model: "user",
-                where: [{ field: "email", value: normalizedEmail }],
-              });
+          const expiresInSeconds =
+            ctx.context.sessionConfig.expiresIn ?? 60 * 60 * 24 * 7;
+
+          let result;
+          try {
+            result = await db.transaction(async (tx) => {
+              const [existingUser] = await tx
+                .select({ id: users.id })
+                .from(users)
+                .where(eq(users.email, normalizedEmail))
+                .limit(1);
 
               if (existingUser) {
                 throw new APIError("UNPROCESSABLE_ENTITY", {
@@ -263,145 +142,91 @@ export const tenantSignupPlugin = () =>
                 });
               }
 
-              const existingTenant = await txAdapter.findOne<TenantRecord>({
-                model: "tenant",
-                where: [{ field: "slug", value: slug }],
-              });
+              const [existingTenant] = await tx
+                .select({ id: tenants.id })
+                .from(tenants)
+                .where(eq(tenants.slug, slug))
+                .limit(1);
 
               if (existingTenant) {
                 throw new APIError("CONFLICT", {
-                  message: `A tenant for "${slug}" is already exists.`,
+                  message: `A business with slug "${slug}" already exists.`,
                 });
               }
 
               const now = new Date();
 
-              const createdUser = await txAdapter.create<
-                Record<string, unknown>,
-                CreatedUserRecord
-              >({
-                model: "user",
-                data: {
+              const [user] = await tx
+                .insert(users)
+                .values({
                   email: normalizedEmail,
                   name: trimmedName,
                   image: ctx.body.image ?? null,
                   emailVerified: false,
                   role: "OWNER",
                   isActive: "ACTIVE",
-                  createdAt: now,
-                  updatedAt: now,
-                },
+                })
+                .returning();
+
+              if (!user) throw new SignupInternalError("Failed to create user.");
+
+              await tx.insert(accounts).values({
+                userId: user.id,
+                providerId: "credential",
+                accountId: user.id,
+                password: hashedPassword,
               });
 
-              if (!createdUser) {
-                throw new APIError("INTERNAL_SERVER_ERROR", {
-                  message: "Failed to create user.",
-                });
-              }
-
-              await txAdapter.create({
-                model: "account",
-                data: {
-                  userId: createdUser.id,
-                  providerId: "credential",
-                  accountId: createdUser.id,
-                  password: hashedPassword,
-                  createdAt: now,
-                  updatedAt: now,
-                },
-              });
-
-              const createdTenant = await txAdapter.create<
-                Omit<TenantRecord, "id">,
-                TenantRecord
-              >({
-                model: "tenant",
-                data: {
+              const [tenant] = await tx
+                .insert(tenants)
+                .values({
                   name: trimmedTenantName,
                   slug,
+                  description,
+                  timezone,
                   status: "ACTIVE",
-                  createdAt: now,
-                  updatedAt: now,
-                },
-              });
+                })
+                .returning();
 
-              const createdMembership = await txAdapter.create<
-                Omit<TenantMembershipRecord, "id">,
-                TenantMembershipRecord
-              >({
-                model: "tenantMembership",
-                data: {
-                  tenantId: createdTenant.id,
-                  userId: createdUser.id,
+              if (!tenant) throw new SignupInternalError("Failed to create tenant.");
+
+              const [membership] = await tx
+                .insert(tenantMemberships)
+                .values({
+                  tenantId: tenant.id,
+                  userId: user.id,
                   role: "OWNER",
                   status: "ACTIVE",
                   joinedAt: now,
-                  createdAt: now,
-                  updatedAt: now,
-                },
-              });
+                })
+                .returning();
 
-              const profileInput = ctx.body.businessProfile;
-              const displayName =
-                profileInput?.displayName?.trim() || trimmedTenantName;
+              const [bookingPolicy] = await tx
+                .insert(bookingPolicies)
+                .values({ tenantId: tenant.id })
+                .returning();
 
-              const createdBusinessProfile = await txAdapter.create<
-                Omit<BusinessProfileRecord, "id">,
-                BusinessProfileRecord
-              >({
-                model: "businessProfile",
-                data: {
-                  tenantId: createdTenant.id,
-                  displayName,
-                  businessType: profileInput?.businessType ?? "OTHER",
-                  description: profileInput?.description?.trim() || null,
-                  logoUrl: profileInput?.logoUrl?.trim() || null,
-                  coverImageUrl: profileInput?.coverImageUrl?.trim() || null,
-                  email: profileInput?.email?.trim().toLowerCase() || null,
-                  phone: profileInput?.phone?.trim() || null,
-                  website: profileInput?.website?.trim() || null,
-                  createdAt: now,
-                  updatedAt: now,
-                },
-              });
-
-              const expiresInSeconds =
-                ctx.context.sessionConfig.expiresIn ?? 60 * 60 * 24 * 7;
-              const expiresAt = new Date(
-                now.getTime() + expiresInSeconds * 1000,
-              );
-
-              const session = await txAdapter.create<
-                Record<string, unknown>,
-                Session
-              >({
-                model: "session",
-                data: {
-                  userId: createdUser.id,
+              const [session] = await tx
+                .insert(sessions)
+                .values({
+                  userId: user.id,
                   token: crypto.randomBytes(32).toString("base64url"),
-                  expiresAt,
+                  expiresAt: new Date(now.getTime() + expiresInSeconds * 1000),
                   ipAddress,
                   userAgent,
-                  createdAt: now,
-                  updatedAt: now,
-                },
-              });
+                })
+                .returning();
 
-              if (!session) {
-                throw new APIError("INTERNAL_SERVER_ERROR", {
-                  message: "Failed to create session.",
-                });
-              }
+              if (!session) throw new SignupInternalError("Failed to create session.");
 
-              return {
-                user: createdUser,
-                tenant: createdTenant,
-                membership: createdMembership,
-                businessProfile: createdBusinessProfile,
-                session,
-              };
-            },
-          );
+              return { user, tenant, membership, bookingPolicy, session };
+            });
+          } catch (err) {
+            if (err instanceof SignupInternalError) {
+              throw new APIError("INTERNAL_SERVER_ERROR", { message: err.message });
+            }
+            throw err;
+          }
 
           await setSessionCookie(
             ctx,
@@ -417,7 +242,7 @@ export const tenantSignupPlugin = () =>
             user: result.user,
             tenant: result.tenant,
             membership: result.membership,
-            businessProfile: result.businessProfile,
+            bookingPolicy: result.bookingPolicy,
           });
         },
       ),

@@ -9,17 +9,12 @@ import {
 import { tenants } from "./tenants.js";
 import { users } from "./users.js";
 
-export const tenantRoleEnum = pgEnum("tenant_role", [
-  "OWNER",
-  "ADMIN",
-  "MANAGER",
-  "STAFF",
-]);
+export const tenantRoleEnum = pgEnum("tenant_role", ["OWNER", "ADMIN"]);
 
 export const membershipStatusEnum = pgEnum("membership_status", [
   "ACTIVE",
+  "INVITED",
   "SUSPENDED",
-  "REVOKED",
 ]);
 
 export const tenantMemberships = pgTable(

@@ -6,7 +6,7 @@ function main() {
   try {
     app.listen(envConfigs.port || 5000, () => {
       console.log({
-        message: "Server connected successfully.",
+        message: `Server is successfully running on http://localhost:5000`,
       });
     });
   } catch (error) {

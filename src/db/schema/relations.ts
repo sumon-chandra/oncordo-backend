@@ -4,12 +4,13 @@ import * as schema from "./index.js";
 export const relations = defineRelations(schema, (r) => ({
   tenants: {
     memberships: r.many.tenantMemberships(),
-    businessProfile: r.one.businessProfiles({
+    bookingPolicy: r.one.bookingPolicies({
       from: r.tenants.id,
-      to: r.businessProfiles.tenantId,
+      to: r.bookingPolicies.tenantId,
     }),
-    serviceCategories: r.many.serviceCategories(),
-    services: r.many.services(),
+    availabilities: r.many.businessAvailabilities(),
+    availabilityBlocks: r.many.availabilityBlocks(),
+    bookings: r.many.bookings(),
   },
   users: {
     memberships: r.many.tenantMemberships(),
@@ -24,27 +25,28 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.tenants.id,
     }),
   },
-  businessProfiles: {
+  bookingPolicies: {
     tenant: r.one.tenants({
-      from: r.businessProfiles.tenantId,
+      from: r.bookingPolicies.tenantId,
       to: r.tenants.id,
     }),
   },
-  serviceCategories: {
+  businessAvailabilities: {
     tenant: r.one.tenants({
-      from: r.serviceCategories.tenantId,
+      from: r.businessAvailabilities.tenantId,
       to: r.tenants.id,
     }),
-    services: r.many.services(),
   },
-  services: {
+  availabilityBlocks: {
     tenant: r.one.tenants({
-      from: r.services.tenantId,
+      from: r.availabilityBlocks.tenantId,
       to: r.tenants.id,
     }),
-    category: r.one.serviceCategories({
-      from: r.services.categoryId,
-      to: r.serviceCategories.id,
+  },
+  bookings: {
+    tenant: r.one.tenants({
+      from: r.bookings.tenantId,
+      to: r.tenants.id,
     }),
   },
 }));
