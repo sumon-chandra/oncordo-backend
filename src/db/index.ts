@@ -1,3 +1,4 @@
+import { sql as drizzleSql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import envConfigs from "../configs/env-configs.js";
@@ -23,8 +24,21 @@ globalForDb.sql = sql;
 export const db = drizzle({
   client: sql,
   relations,
-  logger: process.env.NODE_ENV === "development",
+  logger: envConfigs.nodeEnv === "development",
 });
+
+export const checkDatabaseConnection = async (): Promise<boolean> => {
+  try {
+    await db.execute(drizzleSql`SELECT 1`);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const closeDatabase = async (): Promise<void> => {
+  await sql.end({ timeout: 5 });
+};
 
 // Export transaction type so service helper functions can accept either `db` or `tx`
 export type Database = typeof db;

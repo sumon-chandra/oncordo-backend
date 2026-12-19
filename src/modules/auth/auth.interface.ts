@@ -55,6 +55,7 @@ export interface GoogleSignInPayload {
 declare global {
   namespace Express {
     interface Request {
+      requestId?: string;
       user?: AuthUser;
       session?: AuthSession;
       tenant?: TenantRecord;

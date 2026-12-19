@@ -14,6 +14,7 @@ const vercelFallbackUrl = process.env.VERCEL_URL
 const envConfigs = {
   port: process.env.PORT || 3000,
   nodeEnv: process.env.NODE_ENV || "development",
+  logLevel: process.env.LOG_LEVEL || "",
   databaseUrl: process.env.DATABASE_URL || "",
   betterAuthSecret: process.env.BETTER_AUTH_SECRET || "",
   betterAuthUrl: process.env.BETTER_AUTH_URL || vercelFallbackUrl,
